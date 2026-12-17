@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GajiSenap — see what your wallet leaks</title>
+<meta name="description" content="Read-only BSC wallet leak scanner and a private payroll plan for a small restaurant, built around AnomaPay's shielded pool on BNB Smart Chain.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0d1117;color:#e6edf3;max-width:880px;margin:auto;padding:24px;line-height:1.55}
+h1{margin-bottom:4px} h2{margin-top:0}
+a{color:#f0b90b}
+input,button,textarea{font:inherit;padding:10px;border-radius:8px;border:1px solid #30363d;background:#161b22;color:#e6edf3}
+input{width:100%;max-width:520px} textarea{width:100%}
+button{background:#f0b90b;color:#111;border:0;cursor:pointer;font-weight:600;margin:6px 6px 6px 0}
+button.ghost{background:#161b22;color:#e6edf3;border:1px solid #30363d}
+.card{border:1px solid #30363d;border-radius:12px;padding:18px;margin:16px 0}
+small,.muted{color:#8b949e}
+pre{white-space:pre-wrap;word-break:break-word;background:#010409;border:1px solid #21262d;border-radius:8px;padding:12px;min-height:3em}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid #30363d;padding:8px;text-align:left;vertical-align:top}
+th{background:#161b22}
+.lang{float:right}
+.tag{display:inline-block;border:1px solid #30363d;border-radius:999px;padding:2px 10px;margin:2px;font-size:.85em;color:#8b949e}
+</style>
+</head>
+<body>
+<div class="lang">
+  <button class="ghost" onclick="setLang('en')">EN</button><button class="ghost" onclick="setLang('id')">ID</button>
+</div>
+<h1>GajiSenap</h1>
+<p data-k="intro"></p>
+<p><span class="tag" data-k="tag1"></span><span class="tag" data-k="tag2"></span><span class="tag" data-k="tag3"></span></p>
+
+<div class="card">
+  <h2 data-k="scanH"></h2>
+  <p class="muted" data-k="scanP"></p>
+  <input id="addr" placeholder="0x…" autocomplete="off" spellcheck="false">
+  <button onclick="scan()" data-k="scanB"></button>
+  <pre id="out"></pre>
+  <small data-k="scanNote"></small>
+</div>
+
+<div class="card">
+  <h2 data-k="storyH"></h2>
+  <p data-k="storyP"></p>
+  <table>
+    <thead><tr><th data-k="thRole"></th><th data-k="thPay"></th><th data-k="thPublic"></th><th data-k="thShielded"></th></tr></thead>
+    <tbody id="storyRows"></tbody>
+  </table>
+  <p data-k="storyP2"></p>
+</div>
+
+<div class="card">
+  <h2 data-k="planH"></h2>
+  <p class="muted" data-k="planP"></p>
+  <textarea id="rows" rows="8"></textarea><br>
+  <button onclick="plan()" data-k="planB"></button>
+  <button class="ghost" onclick="resetRows()" data-k="planReset"></button>
+  <pre id="planout"></pre>
+</div>
+
+<div class="card">
+  <h2 data-k="limitsH"></h2>
+  <ul id="limits"></ul>
+  <p><a href="https://anomapay.app/" rel="noopener">AnomaPay</a> · <a href="https://docs.anoma.net/anoma-pay-introduction" rel="noopener" data-k="docs"></a></p>
+</div>
+
+<footer><small data-k="foot"></small></footer>
+
+<script>
+"use strict";
+/* GajiSenap — read-only. No wallet connection, no signature, no backend, no storage.
+   Token contracts below were verified live against BSC RPC (symbol() + decimals())
+   on 2026-12-17; selectors computed from Keccak-256:
+   balanceOf(address)=0x70a08231 symbol()=0x95d89b41 decimals()=0x313ce567 */
+const RPCS = [
+  "https://bsc-dataseed1.bnbchain.org",
+  "https://bsc-dataseed2.bnbchain.org",
+  "https://bsc-dataseed.bnbchain.org"
+];
+const TOKENS = [
+  {symbol:"USDT", address:"0x55d398326f99059fF775485246999027B3197955", decimals:18, stable:true},
+  {symbol:"USDC", address:"0x8AC76a51cc950d9822D68b83fe1Ad97B32Cd580d", decimals:18, stable:true},
+  {symbol:"WBNB", address:"0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c", decimals:18, stable:false},
+  {symbol:"BUSD", address:"0xe9e7CEA3DedcA5984780Bafc599bD69ADd087D56", decimals:18, stable:true}
+];
+const STAFF = [
+  ["headCook",320],["grill",210],["assistantCook",180],["cashier",170],
+  ["server",160],["delivery",160],["dishwasher",150]
+];
+
+const T = {
+en:{
+ intro:"A kitchen worker paid on a public chain shows their salary, savings and every payment to anyone who knows the address. GajiSenap makes that leak visible in one paste, then turns a small restaurant's payroll into a private plan around AnomaPay's shielded pool on BNB Smart Chain.",
+ tag1:"read-only", tag2:"no wallet connection", tag3:"no keys, ever",
+ scanH:"1. What the public sees",
+ scanP:"Paste a public BSC address. Never a private key or seed phrase — this page would have no use for one.",
+ scanB:"Scan read-only",
+ scanNote:"One batched JSON-RPC read to a public BNB Chain endpoint: BNB balance, outgoing transaction count, account type, and USDT / USDC / WBNB / BUSD balances. A failed read is reported as UNKNOWN, never as zero. Other tokens exist too; these four are just the ones a salary would most likely arrive in.",
+ storyH:"2. One payday at a small grilled-fish restaurant",
+ storyP:"Fictional but realistic numbers: seven people, monthly pay in USDT, 1,350 USDT total. On a public chain the owner sends seven transfers from one wallet — and from that moment everybody can do the maths on everybody else.",
+ thRole:"Role", thPay:"Pay / month", thPublic:"Public chain", thShielded:"Inside the shielded pool",
+ storyP2:"Shielded version: the owner shields the payroll total once (that deposit is public), then pays each person inside AnomaPay. Coworkers stop seeing each other's pay, a raise stops being kitchen gossip, and a worker's savings stop being a public number. The edges still show — see the honest limits below.",
+ planH:"3. Private payroll plan (stays in this browser)",
+ planP:"One person per line: role, amount in USDT. Nothing is uploaded, saved or sent anywhere.",
+ planB:"Build plan", planReset:"Restore restaurant example",
+ limitsH:"Honest limits — read this before trusting any privacy tool",
+ docs:"AnomaPay documentation",
+ foot:"BNB Chain Privacy Hackathon, AnomaPay track. Prototype: it reads a public chain and writes a plan. It does not integrate AnomaPay's SDK, move funds, or claim a transfer happened.",
+ roles:{headCook:"Head cook",grill:"Grill",assistantCook:"Assistant cook",cashier:"Cashier",server:"Server",delivery:"Delivery",dishwasher:"Dishwasher"},
+ publicCell:"Amount, date and wallet visible to all staff",
+ shieldedCell:"Only owner and this person see it",
+ idle:"No wallet connection. No signature. Just a public RPC read.",
+ bad:"That is not a public EVM address (0x + 40 hex characters). Never paste a private key or seed phrase anywhere.",
+ reading:"Reading BSC…",
+ unknown:"UNKNOWN",
+ limits:[
+  "Shielding and unshielding are public on-chain: address, amount and timing at both edges. Privacy is the life inside the pool — balances and internal transfers between AnomaPay users.",
+  "Unique amounts leak. Shield 1,350 and have someone unshield exactly 180 minutes later to a known wallet, and an observer can guess. Round amounts, varied timing and staying inside the pool longer all help.",
+  "A small crowd is a lineup. Privacy gets stronger as more people use the pool; seven coworkers alone are not anonymity.",
+  "The pool's total balance is public. Who owns what inside it is not.",
+  "This scanner only reads current balances and the outgoing transaction count. A block explorer shows far more: every transfer, amount, time and counterparty, forever. That is the point.",
+  "GajiSenap never holds keys or funds, has no backend, and cannot execute a payment. The actual private transfer happens in AnomaPay itself.",
+  "Payroll also has boring obligations — records, tax, proof of payment. Private from coworkers must not mean undocumented for the worker."
+ ]
+},
+id:{
+ intro:"Pekerja dapur yang digaji di chain publik memperlihatkan gaji, tabungan, dan semua pembayarannya ke siapa pun yang tahu alamatnya. GajiSenap membuat kebocoran itu kelihatan dalam sekali tempel, lalu mengubah gaji resto kecil jadi rencana privat memakai shielded pool AnomaPay di BNB Smart Chain.",
+ tag1:"baca-saja", tag2:"tanpa konek wallet", tag3:"tanpa kunci, selamanya",
+ scanH:"1. Yang dilihat publik",
+ scanP:"Tempel alamat BSC publik. Jangan pernah private key atau seed phrase — halaman ini tidak butuh itu.",
+ scanB:"Pindai baca-saja",
+ scanNote:"Satu bacaan JSON-RPC ke endpoint publik BNB Chain: saldo BNB, jumlah transaksi keluar, jenis akun, dan saldo USDT / USDC / WBNB / BUSD. Bacaan yang gagal dilaporkan UNKNOWN, tidak pernah dianggap nol. Token lain juga ada; empat ini yang paling mungkin dipakai gaji.",
+ storyH:"2. Satu hari gajian di resto ikan bakar kecil",
+ storyP:"Angka fiktif tapi realistis: tujuh orang, gaji bulanan dalam USDT, total 1.350 USDT. Di chain publik pemilik mengirim tujuh transfer dari satu wallet — dan sejak itu semua orang bisa menghitung gaji semua orang.",
+ thRole:"Peran", thPay:"Gaji / bulan", thPublic:"Chain publik", thShielded:"Di dalam shielded pool",
+ storyP2:"Versi shielded: pemilik men-shield total gaji sekali (deposit itu publik), lalu membayar tiap orang di dalam AnomaPay. Rekan kerja berhenti melihat gaji satu sama lain, kenaikan gaji berhenti jadi gosip dapur, dan tabungan pekerja berhenti jadi angka publik. Tepinya tetap kelihatan — baca batas jujurnya di bawah.",
+ planH:"3. Rencana gaji privat (tetap di browser ini)",
+ planP:"Satu orang per baris: peran, jumlah USDT. Tidak ada yang diunggah, disimpan, atau dikirim ke mana pun.",
+ planB:"Buat rencana", planReset:"Kembalikan contoh resto",
+ limitsH:"Batas jujur — baca ini sebelum percaya alat privasi apa pun",
+ docs:"Dokumentasi AnomaPay",
+ foot:"BNB Chain Privacy Hackathon, track AnomaPay. Prototipe: membaca chain publik dan menulis rencana. Tidak mengintegrasikan SDK AnomaPay, tidak memindahkan dana, tidak mengklaim transfer terjadi.",
+ roles:{headCook:"Chef utama",grill:"Bagian bakar",assistantCook:"Asisten chef",cashier:"Kasir",server:"Pelayan",delivery:"Antar pesanan",dishwasher:"Cuci piring"},
+ publicCell:"Jumlah, tanggal, dan wallet kelihatan semua staf",
+ shieldedCell:"Hanya pemilik dan orang ini yang lihat",
+ idle:"Tanpa konek wallet. Tanpa tanda tangan. Cuma bacaan RPC publik.",
+ bad:"Itu bukan alamat EVM publik (0x + 40 karakter hex). Jangan pernah tempel private key atau seed phrase di mana pun.",
+ reading:"Membaca BSC…",
+ unknown:"UNKNOWN",
+ limits:[
+  "Shield dan unshield itu publik on-chain: alamat, jumlah, dan waktu di kedua tepi. Privasi adalah hidup di dalam pool — saldo dan transfer internal antar pengguna AnomaPay.",
+  "Jumlah unik bocor. Shield 1.350 lalu seseorang unshield persis 180 beberapa menit kemudian ke wallet yang dikenal, pengamat bisa menebak. Jumlah bulat, waktu bervariasi, dan lebih lama di dalam pool itu membantu.",
+  "Kerumunan kecil itu barisan tersangka. Privasi menguat saat makin banyak orang memakai pool; tujuh rekan kerja saja bukan anonimitas.",
+  "Total saldo pool itu publik. Siapa punya apa di dalamnya, tidak.",
+  "Pemindai ini hanya membaca saldo sekarang dan jumlah transaksi keluar. Block explorer memperlihatkan jauh lebih banyak: setiap transfer, jumlah, waktu, dan lawan transaksi, selamanya. Justru itu intinya.",
+  "GajiSenap tidak pernah memegang kunci atau dana, tidak punya backend, dan tidak bisa mengeksekusi pembayaran. Transfer privat sebenarnya terjadi di AnomaPay sendiri.",
+  "Gaji juga punya kewajiban membosankan — catatan, pajak, bukti bayar. Privat dari rekan kerja tidak boleh berarti tanpa dokumen untuk pekerjanya."
+ ]
+}};
+
+let lang = "en";
+const $ = id => document.getElementById(id);
+
+function setLang(l){
+  lang = l; document.documentElement.lang = l;
+  const t = T[l];
+  document.querySelectorAll("[data-k]").forEach(el => { el.textContent = t[el.dataset.k] || ""; });
+  $("storyRows").innerHTML = STAFF.map(([r,amt]) =>
+    `<tr><td>${t.roles[r]}</td><td>${amt} USDT</td><td>${t.publicCell}</td><td>${t.shieldedCell}</td></tr>`).join("");
+  $("limits").innerHTML = t.limits.map(x => `<li>${x}</li>`).join("");
+  if(!$("out").dataset.done) $("out").textContent = t.idle;
+  resetRows();
+}
+function resetRows(){
+  const t = T[lang];
+  $("rows").value = STAFF.map(([r,amt]) => `${t.roles[r]}, ${amt}`).join("\n");
+}
+
+/* Exact BigInt -> decimal string, no float rounding of someone's salary. */
+function fmtUnits(raw, decimals, places){
+  let v = BigInt(raw); const neg = v < 0n; if(neg) v = -v;
+  const base = 10n ** BigInt(decimals);
+  const whole = v / base, frac = (v % base).toString().padStart(decimals,"0");
+  const shown = frac.slice(0, places).replace(/0+$/,"");
+  if(v > 0n && whole === 0n && !shown) return "<0." + "0".repeat(places-1) + "1";
+  return (neg?"-":"") + whole.toString() + (shown ? "."+shown : "");
+}
+
+async function rpcBatch(requests){
+  let lastErr;
+  for(const url of RPCS){
+    try{
+      const r = await fetch(url, {method:"POST", headers:{"content-type":"application/json"},
+        body: JSON.stringify(requests)});
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json();
+      if(!Array.isArray(j)) throw new Error("unexpected RPC response");
+      return {url, byId: new Map(j.map(x => [x.id, x]))};
+    }catch(e){ lastErr = e; }
+  }
+  throw lastErr || new Error("all RPC endpoints failed");
+}
+
+async function scan(){
+  const t = T[lang], a = $("addr").value.trim(), o = $("out");
+  if(!/^0x[0-9a-fA-F]{40}$/.test(a)){ o.textContent = t.bad; return; }
+  o.textContent = t.reading; o.dataset.done = "1";
+  const padded = a.slice(2).toLowerCase().padStart(64,"0");
+  const reqs = [
+    {jsonrpc:"2.0",id:"bnb",method:"eth_getBalance",params:[a,"latest"]},
+    {jsonrpc:"2.0",id:"nonce",method:"eth_getTransactionCount",params:[a,"latest"]},
+    {jsonrpc:"2.0",id:"code",method:"eth_getCode",params:[a,"latest"]},
+    {jsonrpc:"2.0",id:"block",method:"eth_blockNumber",params:[]},
+    ...TOKENS.map(tk => ({jsonrpc:"2.0",id:"tok:"+tk.symbol,method:"eth_call",
+      params:[{to:tk.address, data:"0x70a08231"+padded},"latest"]}))
+  ];
+  let res;
+  try{ res = await rpcBatch(reqs); }
+  catch(e){
+    o.textContent = (lang==="id"
+      ? "Bacaan RPC gagal di semua endpoint publik: "+e.message+"\nStatus UNKNOWN — bukan nol, bukan aman. Coba lagi nanti."
+      : "RPC read failed on every public endpoint: "+e.message+"\nStatus UNKNOWN — not zero, not safe. Try again later.");
+    return;
+  }
+  const get = id => { const r = res.byId.get(id); return (r && !r.error && typeof r.result === "string") ? r.result : null; };
+  const bnbRaw = get("bnb"), nonceRaw = get("nonce"), code = get("code"), blockRaw = get("block");
+  const nonce = nonceRaw === null ? null : Number(BigInt(nonceRaw));
+  const lines = [], reasons = [];
+  let score = 100, stableVisible = 0, stableKnown = true;
+
+  lines.push(lang==="id" ? `Siapa pun yang tahu alamat ini bisa melihat:` : `Anyone who knows this address can see:`);
+  lines.push("• BNB: " + (bnbRaw === null ? t.unknown : fmtUnits(bnbRaw,18,6)));
+  if(bnbRaw !== null && BigInt(bnbRaw) > 0n){ score -= 15; reasons.push(lang==="id"?"saldo BNB kelihatan (-15)":"BNB balance visible (-15)"); }
+
+  for(const tk of TOKENS){
+    const raw = get("tok:"+tk.symbol);
+    if(raw === null || raw === "0x"){ lines.push(`• ${tk.symbol}: ${t.unknown}`); if(tk.stable) stableKnown = false; continue; }
+    lines.push(`• ${tk.symbol}: ${fmtUnits(raw, tk.decimals, 6)}`);
+    if(BigInt(raw) > 0n){
+      score -= tk.stable ? 15 : 5;
+      reasons.push(`${tk.symbol} ${lang==="id"?"kelihatan":"visible"} (-${tk.stable?15:5})`);
+      if(tk.stable) stableVisible += Number(BigInt(raw) / 10n**12n) / 1e6;
+    }
+  }
+  lines.push("• " + (lang==="id" ? "Transaksi keluar: " : "Outgoing transactions: ") + (nonce === null ? t.unknown : nonce));
+  if(nonce !== null && nonce > 0){ score -= 20; reasons.push(lang==="id"?"riwayat transaksi ada (-20)":"transaction history exists (-20)"); }
+  if(nonce !== null && nonce > 50){ score -= 15; reasons.push(lang==="id"?"riwayat panjang, pola mudah dibaca (-15)":"long history, patterns are easy to read (-15)"); }
+  if(nonce !== null && nonce > 500){ score -= 10; reasons.push(lang==="id"?"riwayat sangat panjang (-10)":"very long history (-10)"); }
+  lines.push("• " + (lang==="id" ? "Jenis akun: " : "Account type: ") +
+    (code === null ? t.unknown : code === "0x" ? (lang==="id"?"wallet":"wallet") : (lang==="id"?"kontrak":"contract")));
+  if(blockRaw !== null) lines.push("• " + (lang==="id" ? "Dibaca pada blok BSC " : "Read at BSC block ") + Number(BigInt(blockRaw)) + " · " + res.url);
+
+  score = Math.max(5, Math.min(100, score));
+  lines.push("");
+  lines.push((lang==="id" ? "Skor privasi: " : "Privacy score: ") + score + "/100" +
+    (reasons.length ? "  (" + reasons.join(", ") + ")" : ""));
+  if(stableKnown && stableVisible > 0)
+    lines.push(lang==="id"
+      ? `Stablecoin yang kelihatan di empat token ini: sekitar ${stableVisible.toFixed(2)} dolar. Kalau ini wallet gaji, rekan kerja bisa menebak tabunganmu dari angka itu saja.`
+      : `Stablecoins visible across these four tokens: about ${stableVisible.toFixed(2)} dollars. If this is a salary wallet, a coworker can guess your savings from that number alone.`);
+  lines.push("");
+  lines.push(lang==="id"
+    ? "Dan ini baru saldo. Block explorer juga memperlihatkan setiap transfer masuk dan keluar, jumlahnya, waktunya, dan lawannya — selamanya.\nDi dalam shielded pool AnomaPay, saldo dan transfer internal hanya kelihatan pihak yang terlibat. Tepi shield/unshield tetap publik."
+    : "And this is only the balance. A block explorer also shows every transfer in and out, its amount, its time and its counterparty — forever.\nInside AnomaPay's shielded pool, balances and internal transfers are visible only to the parties involved. The shield/unshield edges stay public.");
+  o.textContent = lines.join("\n");
+}
+
+function plan(){
+  const t = T[lang], o = $("planout");
+  const people = [], bad = [];
+  for(const line of $("rows").value.split("\n")){
+    const s = line.trim(); if(!s) continue;
+    const m = s.match(/^(.+?)[,\t]?\s+(\d+(?:\.\d+)?)\s*(?:USDT|USDC)?$/i) || s.match(/^(.+?),\s*(\d+(?:\.\d+)?)/);
+    if(!m){ bad.push(s); continue; }
+    people.push({role:m[1].replace(/,$/,"").trim(), amount:Number(m[2])});
+  }
+  if(!people.length){ o.textContent = lang==="id" ? "Tidak ada baris yang bisa dibaca. Format: peran, jumlah" : "No readable lines. Format: role, amount"; return; }
+  const total = people.reduce((a,p) => a + p.amount, 0);
+  const counts = {};
+  people.forEach(p => counts[p.amount] = (counts[p.amount]||0) + 1);
+  const unique = people.filter(p => counts[p.amount] === 1);
+  const L = lang === "id";
+  const out = [];
+  out.push(L ? `${people.length} orang · total ${total} USDT per bulan` : `${people.length} people · ${total} USDT total per month`);
+  out.push("");
+  out.push(L ? `1. Pemilik men-shield ${total} USDT sekali di AnomaPay (BSC). Deposit ini PUBLIK: alamat, jumlah, waktu.`
+             : `1. Owner shields ${total} USDT once in AnomaPay (BSC). This deposit is PUBLIC: address, amount, timing.`);
+  out.push(L ? "2. Di dalam pool, bayar tiap orang. Hanya pemilik dan penerima yang melihatnya:"
+             : "2. Inside the pool, pay each person. Only the owner and that person see it:");
+  people.forEach((p,i) => out.push(`   ${i+1}. ${p.role} — ${p.amount} USDT` +
+    (counts[p.amount] === 1 ? (L ? "  [jumlah unik]" : "  [unique amount]") : "")));
+  out.push(L ? "3. Tiap pekerja menyimpan, membelanjakan, atau men-unshield sendiri. Unshield itu publik lagi."
+             : "3. Each worker saves, spends or unshields on their own. Unshielding is public again.");
+  out.push("");
+  if(unique.length) out.push(L
+    ? `Peringatan jujur: ${unique.length} jumlah unik (${unique.map(p=>p.amount).join(", ")}). Kalau seseorang langsung unshield jumlah persis itu ke wallet yang dikenal, gaji itu bisa ditebak. Jumlah bulat, waktu acak, dan belanja dari dalam pool mengurangi risikonya — tidak menghapusnya.`
+    : `Honest warning: ${unique.length} unique amounts (${unique.map(p=>p.amount).join(", ")}). If someone immediately unshields exactly that amount to a known wallet, that salary can be guessed. Round amounts, varied timing and spending from inside the pool reduce the risk — they do not erase it.`);
+  out.push(L
+    ? "Yang berubah: rekan kerja tidak lagi bisa membuka explorer dan membaca gaji semua orang. Yang tidak berubah: pemilik tetap butuh catatan gaji, dan pekerja tetap butuh bukti bayar."
+    : "What changes: coworkers can no longer open an explorer and read everyone's pay. What does not: the owner still needs payroll records, and workers still need proof of payment.");
+  out.push(L ? "Rencana ini tidak mengirim apa pun. Transfer sebenarnya dilakukan di anomapay.app."
+             : "This plan sends nothing. The real transfer happens at anomapay.app.");
+  if(bad.length) out.push((L ? "Baris tidak terbaca: " : "Unreadable lines: ") + bad.join(" | "));
+  o.textContent = out.join("\n");
+}
+
+setLang("en");
+</script>
+</body>
+</html>
