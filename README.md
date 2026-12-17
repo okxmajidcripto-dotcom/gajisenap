@@ -60,9 +60,25 @@ This is the part most privacy demos skip, so it is on the page itself:
 
 ## What this prototype is not
 
-- It does **not** integrate the AnomaPay SDK, connect a wallet, request a
-  signature, hold keys or funds, or move money. The real private transfer
-  happens at [anomapay.app](https://anomapay.app/).
+- It does not connect a wallet, request a signature, hold keys or funds,
+  or move money. The real private transfer happens at
+  [anomapay.app](https://anomapay.app/).
+
+## Real Anoma App SDK, used where it is safe without funds
+
+The page bundles the official `@anomaorg/anoma-app-sdk` v2.0.1 (WASM) and
+uses it for the step a payroll owner actually needs before payday:
+validating a staff member's AnomaPay Pay Address in the browser
+(`isValidPayAddress`, `decodePayAddress`, round-trip `encodePayAddress`),
+plus a throwaway demo address whose keyring is discarded immediately.
+`sdk-demo/sdk-check.mjs` reproduces the same check in Node.
+
+Why no shielded transfer demo: the official guide
+(https://docs.anoma.net/build-simple-app) requires access to the Anoma Pay
+backend, indexer and Envio endpoints ("contact Heliax for credentials"),
+and minting needs funded ERC-20 tokens plus a Permit2 wallet signature.
+Sepolia is listed in the SDK chains, but no public faucet or credential-free
+backend is documented. So we do not fake a transfer.
 - It does not claim a transfer happened, and the restaurant numbers are
   fictional examples, not real staff or real wages.
 

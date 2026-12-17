@@ -1,0 +1,4 @@
+{
+  "name":"gajisenap-sdk-check","private":true,"type":"module",
+  "dependencies":{"@anomaorg/anoma-app-sdk":"2.0.1"}
+}
